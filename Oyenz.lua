@@ -508,9 +508,9 @@ local function stopGhostMode()
 end
 
 -- ✅ FIX #1 (baru): startP tidak dipakai
--- ✅ PATCH: discreteStepTP dipercepat (step 3, wait 0.03)
+-- ✅ PATCH: discreteStepTP dipercepat (versi sedang)
 local function discreteStepTP(_, endP)
-    local stepDistance = 3
+    local stepDistance = 2
     local char = LocalPlayer.Character
     if not char or not char:FindFirstChild("HumanoidRootPart") then return false end
     local hrp = char.HumanoidRootPart
@@ -526,7 +526,7 @@ local function discreteStepTP(_, endP)
             hrp.CFrame = CFrame.new(hrp.Position + ((endP - hrp.Position).Unit * stepDistance))
             hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
         end
-        task.wait(0.03)
+        task.wait(0.05)
     end
     return false
 end
