@@ -707,36 +707,46 @@ local function checkPromptExistsAt(pos, maxDist, keyword)
 end
 
 local function secureDoor(doorPos)
-    local maxAttempts = 5
+    if not isFarming then return false end
+    
+    local maxAttempts = 3 -- Cuma coba 3 kali, biar gak spam
     for i = 1, maxAttempts do
         if not isFarming then return false end
         
-        -- ✅ 1. Kalau udah ada prompt "unlock", berarti pintu udah terkunci. Selesai.
+        -- 1. Cek apakah udah terkunci (kalau ada prompt "unlock", berarti sukses)
         if checkPromptExistsAt(doorPos, 8, "unlock") then 
+            print("[OYENzzz] Pintu sudah terkunci!")
             return true 
         end
         
-        -- ✅ 2. Kalau ada prompt "lock", tapi pintunya kebuka, kita tutup dulu.
-        -- Coba pencet "close" atau "open" (biasanya game pakai "open" buat toggle buka/tutup)
+        -- 2. Cek apakah ada prompt "close" (tutup pintu)
         if checkPromptExistsAt(doorPos, 8, "close") then
+            print("[OYENzzz] Menutup pintu...")
             firePromptAt(doorPos, 8, "close")
-            task.wait(1.0)
-        elseif checkPromptExistsAt(doorPos, 8, "lock") then
-            -- Pencet kunci (game bakal otomatis nutup pintunya)
-            firePromptAt(doorPos, 8, "lock")
-            task.wait(1.2) -- Tunggu animasi kunci selesai
+            task.wait(1.5) -- Tunggu 1.5 detik biar animasi tutup selesai
             
-            -- Kalau setelah dikunci promptnya berubah jadi "unlock", berarti berhasil
-            if checkPromptExistsAt(doorPos, 8, "unlock") then
-                return true
-            end
+        -- 3. Kalau udah tertutup, cek prompt "lock" (kunci)
+        elseif checkPromptExistsAt(doorPos, 8, "lock") then
+            print("[OYENzzz] Mengunci pintu...")
+            firePromptAt(doorPos, 8, "lock")
+            task.wait(2.0) -- Tunggu 2 detik biar server proses kunci
+            
+        -- 4. Kalau bingung, coba "open" (biasanya game pakai open buat buka/tutup)
         else
-            -- Kalau gak ada prompt lock/unlock, coba buka/tutup pintunya dulu
+            print("[OYENzzz] Mencoba toggle pintu...")
             firePromptAt(doorPos, 8, "open")
-            task.wait(1.0)
+            task.wait(1.5)
         end
     end
-    return false
+    
+    -- Pengecekan terakhir
+    if checkPromptExistsAt(doorPos, 8, "unlock") then
+        print("[OYENzzz] Sukses terkunci!")
+        return true
+    else
+        warn("[OYENzzz] Gagal kunci pintu, tapi lanjut farming.")
+        return true -- Tetap return true biar farming jalan (biar gak stuck)
+    end
 end
 
 _G.NoApartmentFull = false
