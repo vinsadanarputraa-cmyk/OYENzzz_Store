@@ -664,26 +664,37 @@ local function firePromptAt(pos, maxDist, keyword)
     for _, obj in ipairs(Workspace:GetDescendants()) do
         if obj:IsA("ProximityPrompt") and obj.Enabled then
             local pPos = obj.Parent and (obj.Parent:IsA("BasePart") and obj.Parent.Position or (obj.Parent:IsA("Attachment") and obj.Parent.WorldPosition))
+            
             if pPos and (pos - pPos).Magnitude <= maxDist then
-                if matchPromptText(obj.ActionText, keyword) then
-                    -- ✅ FIX: set instant, paksa tembus tembok
+                local match = true
+                if keyword then
+                    match = matchPromptText(obj.ActionText, keyword)
+                end
+                
+                -- ✅ FILTER PINTU: Jangan fire prompt pintu kalau keyword-nya BUKAN untuk pintu
+                local actionLower = string.lower(obj.ActionText or "")
+                local isDoorPrompt = string.find(actionLower, "lock") or string.find(actionLower, "unlock") or string.find(actionLower, "open") or string.find(actionLower, "close") or string.find(actionLower, "tutup") or string.find(actionLower, "kunci")
+                
+                -- Kalau ini prompt pintu, TAPI keyword yang dicari BUKAN untuk pintu, maka SKIP
+                if isDoorPrompt and (keyword ~= "lock" and keyword ~= "unlock" and keyword ~= "open" and keyword ~= "close" and keyword ~= "tutup" and keyword ~= "kunci") then
+                    match = false
+                end
+
+                if match then
                     pcall(function()
                         obj.RequiresLineOfSight = false
                         obj.HoldDuration = 0
                     end)
                     
-                    -- ✅ Fire dengan fireproximityprompt
                     if fireproximityprompt then
                         pcall(function() fireproximityprompt(obj, 0) end)
+                    else
+                        pcall(function()
+                            obj:InputHoldBegin()
+                            task.wait(0.05)
+                            obj:InputHoldEnd()
+                        end)
                     end
-                    
-                    -- ✅ Fire dengan InputHold sebagai fallback
-                    pcall(function()
-                        obj:InputHoldBegin()
-                        task.wait(0.05)
-                        obj:InputHoldEnd()
-                    end)
-                    
                     return true
                 end
             end
@@ -713,50 +724,37 @@ local function secureDoor(doorPos)
     for i = 1, maxAttempts do
         if not isFarming then return false end
         
-        -- 1. Cek kalau pintu SUDAH terkunci (Unlock)
-        if checkPromptExistsAt(doorPos, 8, "unlock") then 
+        -- 1. Kalau pintu sudah terkunci (muncul "Unlock"), berarti sukses.
+        if checkPromptExistsAt(doorPos, 10, "unlock") then 
             print("[OYENzzz] Pintu sudah terkunci!")
             return true 
         end
         
-        -- 2. TUTUP PINTU DULU
-        local closed = false
-        if checkPromptExistsAt(doorPos, 8, "close") then
+        -- 2. PAKSA TUTUP PINTU DULU
+        if checkPromptExistsAt(doorPos, 10, "close") then
             print("[OYENzzz] Menutup pintu...")
-            firePromptAt(doorPos, 8, "close")
-            task.wait(1.5) -- Tunggu animasi tutup selesai
-            closed = true
-        elseif checkPromptExistsAt(doorPos, 8, "tutup") then
+            firePromptAt(doorPos, 10, "close")
+            task.wait(2.0) -- Tunggu animasi tutup selesai
+        elseif checkPromptExistsAt(doorPos, 10, "tutup") then
             print("[OYENzzz] Menutup pintu...")
-            firePromptAt(doorPos, 8, "tutup")
-            task.wait(1.5)
-            closed = true
-        else
-            -- Kalau gak ada tombol tutup, anggap udah tertutup
-            closed = true
+            firePromptAt(doorPos, 10, "tutup")
+            task.wait(2.0)
         end
         
-        -- 3. KUNCI PINTU
-        if closed then
-            if checkPromptExistsAt(doorPos, 8, "lock") then
-                print("[OYENzzz] Mengunci pintu...")
-                firePromptAt(doorPos, 8, "lock")
-                task.wait(2.0) -- Tunggu server proses kunci
-            elseif checkPromptExistsAt(doorPos, 8, "kunci") then
-                print("[OYENzzz] Mengunci pintu...")
-                firePromptAt(doorPos, 8, "kunci")
-                task.wait(2.0)
-            end
-        end
-        
-        -- 4. Cek berhasil atau tidak
-        if checkPromptExistsAt(doorPos, 8, "unlock") then
-            print("[OYENzzz] Sukses terkunci!")
-            return true
+        -- 3. BARU KUNCI PINTU
+        if checkPromptExistsAt(doorPos, 10, "lock") then
+            print("[OYENzzz] Mengunci pintu...")
+            firePromptAt(doorPos, 10, "lock")
+            task.wait(2.0) -- Tunggu proses kunci selesai
+        elseif checkPromptExistsAt(doorPos, 10, "kunci") then
+            print("[OYENzzz] Mengunci pintu...")
+            firePromptAt(doorPos, 10, "kunci")
+            task.wait(2.0)
         end
     end
     
-    warn("[OYENzzz] Gagal kunci pintu, tapi lanjut farming.")
+    -- Kalau gagal, tetap return true agar farming lanjut
+    warn("[OYENzzz] Gagal kunci pintu sempurna, tapi lanjut farming.")
     return true 
 end
 
