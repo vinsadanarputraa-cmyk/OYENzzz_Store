@@ -666,13 +666,24 @@ local function firePromptAt(pos, maxDist, keyword)
             local pPos = obj.Parent and (obj.Parent:IsA("BasePart") and obj.Parent.Position or (obj.Parent:IsA("Attachment") and obj.Parent.WorldPosition))
             if pPos and (pos - pPos).Magnitude <= maxDist then
                 if matchPromptText(obj.ActionText, keyword) then
-                    obj.RequiresLineOfSight = false
-                    obj.HoldDuration = 0
+                    -- ✅ FIX: set instant, paksa tembus tembok
+                    pcall(function()
+                        obj.RequiresLineOfSight = false
+                        obj.HoldDuration = 0
+                    end)
+                    
+                    -- ✅ Fire dengan fireproximityprompt
                     if fireproximityprompt then
-                        fireproximityprompt(obj, 0)
-                    else
-                        obj:InputHoldBegin(); task.wait(0.05); obj:InputHoldEnd()
+                        pcall(function() fireproximityprompt(obj, 0) end)
                     end
+                    
+                    -- ✅ Fire dengan InputHold sebagai fallback
+                    pcall(function()
+                        obj:InputHoldBegin()
+                        task.wait(0.05)
+                        obj:InputHoldEnd()
+                    end)
+                    
                     return true
                 end
             end
@@ -819,7 +830,7 @@ local function robustPutIngredient(toolNameOrList, waitTimeAfter, keyword)
             equipTool(toolNameOrList)
         end
         task.wait(0.2)
-        firePromptAt(_G.OwnedKitchenPos, 8, keyword)
+        firePromptAt(_G.OwnedKitchenPos, 12, keyword)   -- ✅ 8 diganti 12
         task.wait(1.2)
         attempts = attempts + 1
     end
@@ -839,10 +850,10 @@ end
 
 local function CookAndPackRobust(currentBatchNum)
     if not isFarming then return end
-    local wSuccess = robustPutIngredient({"Water", "Water23"}, 23, "cook")
+    local wSuccess = robustPutIngredient({"Water", "Water23"}, 23, nil)
 if not wSuccess then return end
-robustPutIngredient("Sugar Block Bag", 0, "cook")
-robustPutIngredient("Gelatin", 47, "cook")
+robustPutIngredient("Sugar Block Bag", 0, nil)
+robustPutIngredient("Gelatin", 47, nil)
 
     if not isFarming then return end
 
@@ -852,7 +863,7 @@ robustPutIngredient("Gelatin", 47, "cook")
     while isFarming and countTool(mBags) <= initialMarshmallows and timeout < 100 do
         if checkDeathStatus() then return end
         equipTool("Empty Bag")
-        firePromptAt(_G.OwnedKitchenPos, 10)
+        firePromptAt(_G.OwnedKitchenPos, 12, keyword)   -- ✅ 8 diganti 12
         task.wait(0.3)
         timeout = timeout + 1
     end
