@@ -800,7 +800,7 @@ local function robustBuy()
 end
 
 -- ✅ FIX #4: target count tetap
-local function robustPutIngredient(toolNameOrList, waitTimeAfter)
+local function robustPutIngredient(toolNameOrList, waitTimeAfter, keyword)
     if not isFarming then return false end
     local initialCount = countTool(toolNameOrList)
     if initialCount == 0 then return false end
@@ -819,7 +819,7 @@ local function robustPutIngredient(toolNameOrList, waitTimeAfter)
             equipTool(toolNameOrList)
         end
         task.wait(0.2)
-        firePromptAt(_G.OwnedKitchenPos, 8)
+        firePromptAt(_G.OwnedKitchenPos, 8, keyword)
         task.wait(1.2)
         attempts = attempts + 1
     end
@@ -839,10 +839,10 @@ end
 
 local function CookAndPackRobust(currentBatchNum)
     if not isFarming then return end
-    local wSuccess = robustPutIngredient({"Water", "Water23"}, 23)
-    if not wSuccess then return end
-    robustPutIngredient("Sugar Block Bag", 0)
-    robustPutIngredient("Gelatin", 47)
+    local wSuccess = robustPutIngredient({"Water", "Water23"}, 23, "cook")
+if not wSuccess then return end
+robustPutIngredient("Sugar Block Bag", 0, "cook")
+robustPutIngredient("Gelatin", 47, "cook")
 
     if not isFarming then return end
 
