@@ -666,35 +666,23 @@ local function firePromptAt(pos, maxDist, keyword)
             local pPos = obj.Parent and (obj.Parent:IsA("BasePart") and obj.Parent.Position or (obj.Parent:IsA("Attachment") and obj.Parent.WorldPosition))
             
             if pPos and (pos - pPos).Magnitude <= maxDist then
-                local match = true
-                if keyword then
-                    match = matchPromptText(obj.ActionText, keyword)
-                end
-                
-                -- ✅ FILTER PINTU: Jangan fire prompt pintu kalau keyword-nya BUKAN untuk pintu
-                local actionLower = string.lower(obj.ActionText or "")
-                local isDoorPrompt = string.find(actionLower, "lock") or string.find(actionLower, "unlock") or string.find(actionLower, "open") or string.find(actionLower, "close") or string.find(actionLower, "tutup") or string.find(actionLower, "kunci")
-                
-                -- Kalau ini prompt pintu, TAPI keyword yang dicari BUKAN untuk pintu, maka SKIP
-                if isDoorPrompt and (keyword ~= "lock" and keyword ~= "unlock" and keyword ~= "open" and keyword ~= "close" and keyword ~= "tutup" and keyword ~= "kunci") then
-                    match = false
-                end
-
-                if match then
+                if matchPromptText(obj.ActionText, keyword) then
                     pcall(function()
                         obj.RequiresLineOfSight = false
                         obj.HoldDuration = 0
                     end)
                     
+                    -- ✅ EKSEKUSI GANDA: Paksa pakai fireproximityprompt DAN InputHold
                     if fireproximityprompt then
                         pcall(function() fireproximityprompt(obj, 0) end)
-                    else
-                        pcall(function()
-                            obj:InputHoldBegin()
-                            task.wait(0.05)
-                            obj:InputHoldEnd()
-                        end)
                     end
+                    
+                    pcall(function()
+                        obj:InputHoldBegin()
+                        task.wait(0.2)
+                        obj:InputHoldEnd()
+                    end)
+                    
                     return true
                 end
             end
@@ -720,43 +708,21 @@ end
 local function secureDoor(doorPos)
     if not isFarming then return false end
     
-    local maxAttempts = 3
-    for i = 1, maxAttempts do
-        if not isFarming then return false end
-        
-        -- 1. Kalau pintu sudah terkunci (muncul "Unlock"), berarti sukses.
-        if checkPromptExistsAt(doorPos, 10, "unlock") then 
-            print("[OYENzzz] Pintu sudah terkunci!")
-            return true 
-        end
-        
-        -- 2. PAKSA TUTUP PINTU DULU
-        if checkPromptExistsAt(doorPos, 10, "close") then
-            print("[OYENzzz] Menutup pintu...")
-            firePromptAt(doorPos, 10, "close")
-            task.wait(2.0) -- Tunggu animasi tutup selesai
-        elseif checkPromptExistsAt(doorPos, 10, "tutup") then
-            print("[OYENzzz] Menutup pintu...")
-            firePromptAt(doorPos, 10, "tutup")
-            task.wait(2.0)
-        end
-        
-        -- 3. BARU KUNCI PINTU
-        if checkPromptExistsAt(doorPos, 10, "lock") then
-            print("[OYENzzz] Mengunci pintu...")
-            firePromptAt(doorPos, 10, "lock")
-            task.wait(2.0) -- Tunggu proses kunci selesai
-        elseif checkPromptExistsAt(doorPos, 10, "kunci") then
-            print("[OYENzzz] Mengunci pintu...")
-            firePromptAt(doorPos, 10, "kunci")
-            task.wait(2.0)
+    print("[OYENzzz] Bypass pintu (CanCollide = false)...")
+    -- Hancurkan tabrakan pintu biar bisa ditembus
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("BasePart") and not obj:IsDescendantOf(LocalPlayer.Character) then
+            if (doorPos - obj.Position).Magnitude <= 10 then
+                pcall(function()
+                    obj.CanCollide = false
+                end)
+            end
         end
     end
-    
-    -- Kalau gagal, tetap return true agar farming lanjut
-    warn("[OYENzzz] Gagal kunci pintu sempurna, tapi lanjut farming.")
-    return true 
+    task.wait(0.5)
+    return true
 end
+    
 
 _G.NoApartmentFull = false
 
@@ -861,7 +827,7 @@ local function robustPutIngredient(toolNameOrList, waitTimeAfter, keyword)
         end
         task.wait(0.2)
         firePromptAt(_G.OwnedKitchenPos, 10, keyword)
-        task.wait(1.5)   -- ✅ Jeda diperlama biar anti-cheat gak nge-kick
+        task.wait(1.5)
      
         attempts = attempts + 1
     end
