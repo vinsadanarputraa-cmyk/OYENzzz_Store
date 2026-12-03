@@ -862,8 +862,9 @@ local function robustPutIngredient(toolNameOrList, waitTimeAfter, keyword)
             equipTool(toolNameOrList)
         end
         task.wait(0.2)
-        firePromptAt(_G.OwnedKitchenPos, 12, keyword)   -- ✅ 8 diganti 12
-        task.wait(1.2)
+        firePromptAt(_G.OwnedKitchenPos, 10, keyword)
+        task.wait(1.5)   -- ✅ Jeda diperlama biar anti-cheat gak nge-kick
+     
         attempts = attempts + 1
     end
 
