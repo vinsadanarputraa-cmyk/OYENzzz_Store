@@ -707,22 +707,33 @@ local function checkPromptExistsAt(pos, maxDist, keyword)
 end
 
 local function secureDoor(doorPos)
-    local maxAttempts = 10
+    local maxAttempts = 5
     for i = 1, maxAttempts do
         if not isFarming then return false end
-        if checkPromptExistsAt(doorPos, 8, "unlock") then return true end
-        if checkPromptExistsAt(doorPos, 8, "lock") then
+        
+        -- ✅ 1. Kalau udah ada prompt "unlock", berarti pintu udah terkunci. Selesai.
+        if checkPromptExistsAt(doorPos, 8, "unlock") then 
+            return true 
+        end
+        
+        -- ✅ 2. Kalau ada prompt "lock", tapi pintunya kebuka, kita tutup dulu.
+        -- Coba pencet "close" atau "open" (biasanya game pakai "open" buat toggle buka/tutup)
+        if checkPromptExistsAt(doorPos, 8, "close") then
+            firePromptAt(doorPos, 8, "close")
+            task.wait(1.0)
+        elseif checkPromptExistsAt(doorPos, 8, "lock") then
+            -- Pencet kunci (game bakal otomatis nutup pintunya)
             firePromptAt(doorPos, 8, "lock")
-            task.wait(0.5)
+            task.wait(1.2) -- Tunggu animasi kunci selesai
+            
+            -- Kalau setelah dikunci promptnya berubah jadi "unlock", berarti berhasil
             if checkPromptExistsAt(doorPos, 8, "unlock") then
                 return true
-            else
-                firePromptAt(doorPos, 8, "open")
-                task.wait(0.7)
             end
         else
+            -- Kalau gak ada prompt lock/unlock, coba buka/tutup pintunya dulu
             firePromptAt(doorPos, 8, "open")
-            task.wait(0.5)
+            task.wait(1.0)
         end
     end
     return false
