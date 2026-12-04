@@ -667,23 +667,35 @@ local function firePromptAt(pos, maxDist, keyword)
             
             if pPos and (pos - pPos).Magnitude <= maxDist then
                 if matchPromptText(obj.ActionText, keyword) then
-                    pcall(function()
-                        obj.RequiresLineOfSight = false
-                        obj.HoldDuration = 0
-                    end)
                     
-                    -- ✅ EKSEKUSI GANDA: Paksa pakai fireproximityprompt DAN InputHold
-                    if fireproximityprompt then
-                        pcall(function() fireproximityprompt(obj, 0) end)
+                    -- ✅ Filter: Jangan nge-klik pintu kalau lagi masak (keyword nil/kosong)
+                    local isDoor = false
+                    local text = string.lower(obj.ActionText or "")
+                    if string.find(text, "lock") or string.find(text, "close") or string.find(text, "open") then
+                        isDoor = true
                     end
                     
-                    pcall(function()
-                        obj:InputHoldBegin()
-                        task.wait(0.2)
-                        obj:InputHoldEnd()
-                    end)
-                    
-                    return true
+                    -- Kalau lagi nyari "purchase", biarin klik pintu. Kalau lagi masak, skip pintu.
+                    if not keyword and isDoor then 
+                        -- SKIP prompt pintu
+                    else
+                        pcall(function()
+                            obj.RequiresLineOfSight = false
+                            obj.HoldDuration = 0
+                        end)
+                        
+                        -- Eksekusi
+                        if fireproximityprompt then
+                            pcall(function() fireproximityprompt(obj, 0) end)
+                        end
+                        pcall(function()
+                            obj:InputHoldBegin()
+                            task.wait(0.2)
+                            obj:InputHoldEnd()
+                        end)
+                        
+                        return true
+                    end
                 end
             end
         end
@@ -728,6 +740,14 @@ _G.NoApartmentFull = false
 
 -- ✅ FIX #6: cek hasil secureDoor
 local function SetupApartment()
+    -- 1. Cek kalau udah punya APT, langsung masuk
+    if _G.OwnedKitchenPos and _G.OwnedDoorPos then
+        blinkTeleport(_G.OwnedKitchenPos, false)
+        task.wait(0.5)
+        return true
+    end
+
+    -- 2. Cari APT yang kosong (VACANT)
     local targetData = nil
     for _, data in ipairs(ApartmentData) do
         if not isFarming then return false end
@@ -746,25 +766,29 @@ local function SetupApartment()
 
     if targetData then
         _G.NoApartmentFull = false
-        BypassTP(targetData.BuyPos)
-        if not isFarming then return false end
-        firePromptAt(targetData.BuyPos, 5, "purchase"); task.wait(1)
+        print("[OYENzzz] Membeli APT...")
+        
+        -- Teleport langsung ke tempat beli (Tanpa BypassTP biar kamera aman)
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            char.HumanoidRootPart.CFrame = CFrame.new(targetData.BuyPos)
+        end
+        task.wait(1.5) -- Tunggu karakter diam
+        
+        -- Pencet BELI (cuma sekali)
+        firePromptAt(targetData.BuyPos, 6, "purchase")
+        task.wait(2.5) -- Tunggu server proses beli
+        
         _G.OwnedKitchenPos = targetData.KitchenPos
         _G.OwnedDoorPos = targetData.DoorPos
-        blinkTeleport(targetData.DoorPos, false)
-        task.wait(0.8)
-        local secured = secureDoor(targetData.DoorPos)
-        if not secured then
-            warn("[OYENzzz] Gagal lock pintu apartment")
-            _G.OwnedKitchenPos = nil
-            _G.OwnedDoorPos = nil
-            return false
-        end
+        
+        -- Langsung teleport ke Kitchen
+        blinkTeleport(_G.OwnedKitchenPos, false)
+        task.wait(1.0)
         return true
     else
         _G.NoApartmentFull = true
     end
-
     return false
 end
 
@@ -813,11 +837,13 @@ local function robustPutIngredient(toolNameOrList, waitTimeAfter, keyword)
     if initialCount == 0 then return false end
 
     local attempts = 0
-    local maxAttempts = 30
+    local maxAttempts = 15 -- ✅ Kurangi attempt biar gak spam
     local targetCount = initialCount - 1
 
     while isFarming and countTool(toolNameOrList) > targetCount and attempts < maxAttempts do
         if checkDeathStatus() then return false end
+
+        -- Pegang alatnya
         if type(toolNameOrList) == "table" then
             for _, name in ipairs(toolNameOrList) do
                 if countTool(name) > 0 then equipTool(name); break end
@@ -825,10 +851,11 @@ local function robustPutIngredient(toolNameOrList, waitTimeAfter, keyword)
         else
             equipTool(toolNameOrList)
         end
-        task.wait(0.2)
+        
+        task.wait(0.4) -- ✅ Jeda lebih lama sebelum klik
         firePromptAt(_G.OwnedKitchenPos, 10, keyword)
-        task.wait(1.5)
-     
+        task.wait(1.5) -- ✅ Jeda setelah klik (Anti-Kick)
+        
         attempts = attempts + 1
     end
 
