@@ -718,7 +718,9 @@ local function checkPromptExistsAt(pos, maxDist, keyword)
 end
 
 local function secureDoor(doorPos)
-    if not isFarming then return false end
+    -- ✅ Pintu di-bypass total, tidak ada klik-klik yang bikin bug
+    return true
+end
     
     print("[OYENzzz] Bypass pintu (CanCollide = false)...")
     -- Hancurkan tabrakan pintu biar bisa ditembus
@@ -740,8 +742,9 @@ _G.NoApartmentFull = false
 
 -- ✅ FIX #6: cek hasil secureDoor
 local function SetupApartment()
-    -- 1. Cek kalau udah punya APT, langsung masuk
+    -- 1. Cek kalau udah punya APT, langsung masuk ke kitchen
     if _G.OwnedKitchenPos and _G.OwnedDoorPos then
+        print("[OYENzzz] Sudah punya APT, langsung ke kitchen...")
         blinkTeleport(_G.OwnedKitchenPos, false)
         task.wait(0.5)
         return true
@@ -766,29 +769,30 @@ local function SetupApartment()
 
     if targetData then
         _G.NoApartmentFull = false
-        print("[OYENzzz] Membeli APT...")
+        print("[OYENzzz] Membeli APT baru...")
         
-        -- Teleport langsung ke tempat beli (Tanpa BypassTP biar kamera aman)
-        local char = LocalPlayer.Character
-        if char and char:FindFirstChild("HumanoidRootPart") then
-            char.HumanoidRootPart.CFrame = CFrame.new(targetData.BuyPos)
-        end
-        task.wait(1.5) -- Tunggu karakter diam
+        -- ✅ 1. Pakai BypassTP (WAJIB, karena game memblokir CFrame biasa)
+        BypassTP(targetData.BuyPos)
+        if not isFarming then return false end
         
-        -- Pencet BELI (cuma sekali)
-        firePromptAt(targetData.BuyPos, 6, "purchase")
-        task.wait(2.5) -- Tunggu server proses beli
+        -- ✅ 2. Klik BELI (purchase)
+        firePromptAt(targetData.BuyPos, 8, "purchase")
+        task.wait(2.5) -- Tunggu 2.5 detik biar gak dianggap spam/beli 2x
         
+        -- ✅ 3. Simpan posisi
         _G.OwnedKitchenPos = targetData.KitchenPos
         _G.OwnedDoorPos = targetData.DoorPos
         
-        -- Langsung teleport ke Kitchen
+        -- ✅ 4. Langsung teleport masuk ke Kitchen (Bypass pintu)
+        print("[OYENzzz] Beli sukses, masuk ke kitchen...")
         blinkTeleport(_G.OwnedKitchenPos, false)
         task.wait(1.0)
         return true
     else
         _G.NoApartmentFull = true
+        warn("[OYENzzz] Tidak ada APT kosong!")
     end
+
     return false
 end
 
