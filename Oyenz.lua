@@ -522,26 +522,29 @@ end
 local function blinkTeleport(targetPos, isUnderground)
     local char = LocalPlayer.Character
     if not char or not char:FindFirstChild('HumanoidRootPart') then return end
-    
+
     startGhostMode()
     local hrp = char.HumanoidRootPart
     local humanoid = char:FindFirstChild('Humanoid')
-    humanoid.PlatformStand = true
+    if humanoid then humanoid.PlatformStand = true end
     Workspace.Gravity = 0
-    
-    if isUnderground then
-        local underY = -4
-        discreteStepTP(hrp.Position, Vector3.new(hrp.Position.X, underY, hrp.Position.Z))
-        discreteStepTP(hrp.Position, Vector3.new(targetPos.X, underY, targetPos.Z))
-        discreteStepTP(hrp.Position, targetPos)
-    else
-        discreteStepTP(hrp.Position, targetPos)
-    end
-    
-    Workspace.Gravity = originalGravity 
-    humanoid.PlatformStand = false
-    
-    stopGhostMode() 
+
+    local ok, err = pcall(function()
+        if isUnderground then
+            local underY = -4
+            discreteStepTP(hrp.Position, Vector3.new(hrp.Position.X, underY, hrp.Position.Z))
+            discreteStepTP(hrp.Position, Vector3.new(targetPos.X, underY, targetPos.Z))
+            discreteStepTP(hrp.Position, targetPos)
+        else
+            discreteStepTP(hrp.Position, targetPos)
+        end
+    end)
+
+    -- finally: selalu restore
+    Workspace.Gravity = originalGravity
+    if humanoid then humanoid.PlatformStand = false end
+    stopGhostMode()
+    if not ok then warn("[OYENzzz] blinkTeleport error: "..tostring(err)) end
 end
 
 local function BypassTP(targetPos)
@@ -574,22 +577,33 @@ local function lockPosition(targetPos)
     if not hrp or not humanoid then return end
     
     startGhostMode() 
-    
+
+local ok, err = pcall(function()
     Workspace.Gravity = 0
     humanoid.PlatformStand = true 
-    
+
     local oldBv = hrp:FindFirstChild("FarmLock")
     if oldBv then oldBv:Destroy() end
-    
+
     local bv = Instance.new("BodyVelocity")
     bv.Name = "FarmLock"
     bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
     bv.Velocity = Vector3.new(0, 0, 0)
     bv.Parent = hrp
-    
+
     hrp.CFrame = CFrame.new(targetPos)
     hrp.AssemblyLinearVelocity = Vector3.new(0,0,0)
     hrp.Anchored = true 
+end)
+
+if not ok then
+    -- rollback supaya tidak nyangkut
+    Workspace.Gravity = originalGravity
+    pcall(function() humanoid.PlatformStand 
+= false end)
+    stopGhostMode()
+    warn("[OYENzzz] lockPosition error: 
+"..tostring(err))
 end
 
 local function unlockPosition()
@@ -808,7 +822,9 @@ local function CookAndPackRobust(currentBatchNum)
         FarmState.MarshmallowMade = FarmState.MarshmallowMade + made
     end
     
-    if isFarming and countTool({"Water", "Water23"}) > 0 then equipTool("Water") end
+    if isFarming and countTool({"Water", "Water23"}) > 0 then
+        if not equipTool("Water") then equipTool("Water23") end
+    end
 end
 
 local function sellAllBags()
@@ -1843,10 +1859,11 @@ task.spawn(function()
 
             CashLabel.Text = "Cash: $" .. FormatMoney(cash)
             FarmStatsLabel.Text = string.format(
-                "bag: %d  |  proses: %d  |  terjual: %d",
-                FarmState.Bag,
-                FarmState.MarshmallowMade,
-                FarmState.Sold
+               "batch: %d  |  proses: %d  |  terjual: 
+            %d",
+                FarmState.BatchProgress or 0,
+                FarmState.MarshmallowMade or 0,
+                FarmState.Sold or 0
             )
             FarmStatsLabel2.Text = string.format(
                 "Water: %d  |  Sugar: %d  |  Gelatin: %d",
