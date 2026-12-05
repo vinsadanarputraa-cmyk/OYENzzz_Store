@@ -399,7 +399,27 @@ local function equipTool(toolName)
     if not char then return false end
     local humanoid = char:FindFirstChild("Humanoid")
     if not humanoid then return false end
-    
+
+    -- Dukungan list {"Water","Water23"}
+    if type(toolName) == "table" then
+        for _, name in ipairs(toolName) do
+            if char:FindFirstChild(name) then return true end
+        end
+        humanoid:UnequipTools()
+        task.wait(0.05)
+        local backpack = LocalPlayer:FindFirstChild("Backpack")
+        for _, name in ipairs(toolName) do
+            local targetTool = backpack and backpack:FindFirstChild(name)
+            if targetTool then
+                humanoid:EquipTool(targetTool)
+                task.wait(0.1)
+                return true
+            end
+        end
+        return false
+    end
+
+    -- Single name (original)
     if char:FindFirstChild(toolName) then return true end
     humanoid:UnequipTools()
     task.wait(0.05) 
